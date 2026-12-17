@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Nicos Kasenides">
 <title>Banded Mark Calculator</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <!-- PWA manifest and theme color -->
@@ -16,10 +17,27 @@
       <a href="index.html" class="text-sm text-blue-600 hover:underline">Back</a>
     </div>
 
+    <div class="bg-white shadow rounded-lg mb-6 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-2">
+        <label for="levelSelect" class="text-sm font-medium text-gray-700">Banding system:</label>
+        <select id="levelSelect" class="border border-gray-300 rounded px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
+          <option value="bsc" selected>BSc (Level 3, 4, 5, 6)</option>
+          <option value="msc">MSc (Level 7)</option>
+        </select>
+      </div>
+      <div class="flex items-center space-x-2">
+        <label for="bandMode" class="text-sm font-medium text-gray-700">Banding mode:</label>
+        <select id="bandMode" class="border border-gray-300 rounded px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
+          <option value="closest" selected>Closest grade band</option>
+          <option value="upwards">Always band upwards</option>
+        </select>
+      </div>
+    </div>
+
     <div class="bg-white shadow rounded-lg mb-6 p-6">
       <label for="rawMark" class="block text-sm font-medium text-gray-700 mb-1">Crude mark (0–100)</label>
       <input id="rawMark" type="number" min="0" max="100" step="0.1" class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400">
-      <p class="text-sm text-gray-500 mt-2">Single value → nearest grade band</p>
+      <p id="modeHint" class="text-sm text-gray-500 mt-2">Single value → nearest grade band</p>
       <div class="text-center mt-4">
         <button class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700" onclick="calculateBand()">Calculate</button>
       </div>
@@ -45,46 +63,53 @@
     </div>
 
     <div class="text-center text-sm text-gray-500">Want charts? Use the <a href="analysis.html" class="text-blue-600 hover:underline">Grade Analysis</a> page.</div>
+    <p class="text-xs text-gray-400 mt-4 mb-8 text-center">Grade Tools v2.0.0 &middot; <a href="mailto:nkasenides2@uclan.ac.uk" class="hover:underline">Nicos Kasenides</a></p>
   </div>
 
-  <div id="toastContainer"></div>
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50"></div>
 
+<script src="bands.js?v=4"></script>
 <script>
-const bands = [
-{ name:"Exceptional 1st", value:100, class:"1st", colour:"bg-purple-700"},
-{ name:"Very High 1st", value:94, class:"1st", colour:"bg-purple-700"},
-{ name:"High 1st", value:87, class:"1st", colour:"bg-purple-700"},
-{ name:"Mid 1st", value:80, class:"1st", colour:"bg-blue-600"},
-{ name:"Low 1st", value:74, class:"1st", colour:"bg-blue-600"},
-
-{ name:"High 2.1", value:68, class:"2.1", colour:"bg-green-800"},
-{ name:"Mid 2.1", value:65, class:"2.1", colour:"bg-green-800"},
-{ name:"Low 2.1", value:62, class:"2.1", colour:"bg-green-800"},
-
-{ name:"High 2.2", value:58, class:"2.2", colour:"bg-lime-500"},
-{ name:"Mid 2.2", value:55, class:"2.2", colour:"bg-lime-500"},
-{ name:"Low 2.2", value:52, class:"2.2", colour:"bg-lime-500"},
-
-{ name:"High 3rd", value:48, class:"3rd", colour:"bg-amber-600"},
-{ name:"Mid 3rd", value:45, class:"3rd", colour:"bg-amber-600"},
-{ name:"Low 3rd", value:42, class:"3rd", colour:"bg-amber-600"},
-
-{ name:"Marginal Fail", value:35, class:"Fail", colour:"bg-red-600"},
-{ name:"Mid Fail", value:30, class:"Fail", colour:"bg-red-600"},
-{ name:"Low Fail", value:25, class:"Fail", colour:"bg-red-600"},
-{ name:"Fail", value:10, class:"Fail", colour:"bg-red-600"},
-
-{ name:"No Academic Merit", value:0, class:"No credit", colour:"bg-red-900"}
-];
-
-function findClosestBand(raw){
-  return bands.reduce((best,current)=>{
-    let d1=Math.abs(raw-best.value);
-    let d2=Math.abs(raw-current.value);
-    if(d2<d1 || (d2===d1 && current.value>best.value)) return current;
-    return best;
-  });
+function updateModeHint(bandUpwards){
+  const hint = document.getElementById('modeHint');
+  if(hint){
+    hint.innerText = bandUpwards ? 'Single value → next grade band upwards' : 'Single value → nearest grade band';
+  }
 }
+
+function recalculateVisibleResults(){
+  const rawVal = document.getElementById('rawMark').value;
+  if(rawVal !== '' && !document.getElementById('resultCard').classList.contains('hidden')){
+    calculateBand();
+  }
+  if(document.getElementById('bulkInput').value.trim() !== '' && document.getElementById('bulkResults').innerHTML !== ''){
+    processBulk();
+  }
+}
+
+function showSelectionToast(){
+  const levelEl = document.getElementById('levelSelect');
+  const modeEl = document.getElementById('bandMode');
+  const levelText = levelEl ? levelEl.options[levelEl.selectedIndex].text : '';
+  const modeText = modeEl ? modeEl.options[modeEl.selectedIndex].text : '';
+  showToast(`${levelText} · ${modeText}`);
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  initBandModeSelect((isUpwards)=>{
+    updateModeHint(isUpwards);
+    recalculateVisibleResults();
+    showSelectionToast();
+  });
+  const levelSelect = document.getElementById('levelSelect');
+  if(levelSelect){
+    levelSelect.addEventListener('change', ()=>{
+      recalculateVisibleResults();
+      showSelectionToast();
+    });
+  }
+  updateModeHint(isBandUpwardsEnabled());
+});
 
 function showToast(message, ms=2500){
   const container = document.getElementById('toastContainer');
@@ -98,7 +123,7 @@ function showToast(message, ms=2500){
 function calculateBand(){
   const raw=parseFloat(document.getElementById("rawMark").value);
   if(isNaN(raw) || raw<0 || raw>100){ showToast("Enter value 0–100"); return; }
-  let band=findClosestBand(raw);
+  let band=findBand(raw, isBandUpwardsEnabled(), getSelectedBandList());
   displaySingle(raw,band);
 }
 
@@ -117,8 +142,58 @@ function processBulk(){
   if(!text) return;
   let values=text.split(/[\s,;\t\n]+/);
   let rows=[];
-  values.forEach(v=>{ let raw=parseFloat(v); if(!isNaN(raw)){ let band=findClosestBand(raw); let diff=(band.value-raw).toFixed(2); rows.push(`<tr class="${band.colour} text-white"><td class="px-4 py-2">${raw}</td><td class="px-4 py-2">${band.value}</td><td class="px-4 py-2">${band.name}</td><td class="px-4 py-2">${band.class}</td><td class="px-4 py-2">${diff>=0?"+":""}${diff}</td></tr>`); } });
-  document.getElementById("bulkResults").innerHTML=`<table class="min-w-full divide-y divide-gray-200 table-auto border-collapse"><thead class="bg-gray-50"><tr><th class="px-4 py-2 text-left text-sm font-medium text-gray-700">Crude</th><th class="px-4 py-2 text-left text-sm font-medium text-gray-700">Banded</th><th class="px-4 py-2 text-left text-sm font-medium text-gray-700">Band</th><th class="px-4 py-2 text-left text-sm font-medium text-gray-700">Class</th><th class="px-4 py-2 text-left text-sm font-medium text-gray-700">Adjust</th></tr></thead><tbody class="bg-white divide-y divide-gray-200">${rows.join("")}</tbody></table>`;
+  lastBulkBanded = [];
+  values.forEach(v=>{ let raw=parseFloat(v); if(!isNaN(raw)){ let band=findBand(raw, isBandUpwardsEnabled(), getSelectedBandList()); lastBulkBanded.push(band.value); let diff=(band.value-raw).toFixed(2); rows.push(`<tr class="${band.colour} text-white"><td class="px-4 py-2">${raw}</td><td class="px-4 py-2">${band.value}</td><td class="px-4 py-2">${band.name}</td><td class="px-4 py-2">${band.class}</td><td class="px-4 py-2">${diff>=0?"+":""}${diff}</td></tr>`); } });
+  if(rows.length === 0){
+    document.getElementById("bulkResults").innerHTML = "";
+    showToast("No numeric marks found");
+    return;
+  }
+  const copyControls = `<div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <span class="text-sm text-gray-600">${lastBulkBanded.length} converted grade${lastBulkBanded.length === 1 ? "" : "s"}</span>
+    <div class="flex items-center space-x-2">
+      <button type="button" class="px-3 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 text-gray-800 rounded border border-gray-300" onclick="copyBulkOutput('column')">Copy as column (newline)</button>
+      <button type="button" class="px-3 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 text-gray-800 rounded border border-gray-300" onclick="copyBulkOutput('row')">Copy as row (tab)</button>
+    </div>
+  </div>`;
+  document.getElementById("bulkResults").innerHTML=`${copyControls}<table class="min-w-full divide-y divide-gray-200 table-auto border-collapse"><thead class="bg-black text-white"><tr><th class="px-4 py-2 text-left text-sm font-bold text-white">Crude</th><th class="px-4 py-2 text-left text-sm font-bold text-white">Banded</th><th class="px-4 py-2 text-left text-sm font-bold text-white">Band</th><th class="px-4 py-2 text-left text-sm font-bold text-white">Class</th><th class="px-4 py-2 text-left text-sm font-bold text-white">Adjust</th></tr></thead><tbody class="bg-white divide-y divide-gray-200">${rows.join("")}</tbody></table>`;
+}
+
+let lastBulkBanded = [];
+
+function copyBulkOutput(mode){
+  if(!lastBulkBanded || lastBulkBanded.length === 0){
+    showToast("No converted grades to copy");
+    return;
+  }
+  const delimiter = mode === 'row' ? '\t' : '\n';
+  const output = lastBulkBanded.join(delimiter);
+  const label = mode === 'row' ? 'row (tab-delimited)' : 'column (newline-delimited)';
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(output).then(()=>{
+      showToast(`Copied ${lastBulkBanded.length} grades as ${label}`);
+    }).catch(()=>{
+      fallbackCopyText(output, label);
+    });
+  } else {
+    fallbackCopyText(output, label);
+  }
+}
+
+function fallbackCopyText(text, label){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try{
+    document.execCommand('copy');
+    showToast(`Copied ${lastBulkBanded.length} grades as ${label}`);
+  }catch(e){
+    showToast('Failed to copy to clipboard');
+  }
+  document.body.removeChild(ta);
 }
 </script>
 

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Nicos Kasenides">
+<title>Grade Bands</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- PWA manifest and theme color -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f8fafc">
+</head>
+<body class="antialiased bg-gray-50 min-h-screen">
+  <div class="max-w-3xl mx-auto mt-10 p-4">
+    <div class="flex items-center justify-between mb-4">
+      <h1 class="text-xl font-semibold">Grade Bands</h1>
+      <a href="index.html" class="text-sm text-blue-600 hover:underline">Back</a>
+    </div>
+
+    <div class="bg-white shadow rounded-lg mb-6 p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <label for="levelSelect" class="block text-sm font-medium text-gray-700 mb-1">Academic Level</label>
+          <select id="levelSelect" class="border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            <option value="bsc" selected>BSc — Level 3, 4, 5, 6 (Undergraduate programmes)</option>
+            <option value="msc">MSc — Level 7 assessments (Postgraduate taught programmes)</option>
+          </select>
+        </div>
+      </div>
+      <p id="levelSubtitle" class="text-sm text-gray-500 mt-3"></p>
+    </div>
+
+    <div class="bg-white shadow rounded-lg overflow-hidden mb-6">
+      <table class="min-w-full divide-y divide-gray-200 table-auto border-collapse">
+        <thead class="bg-black text-white">
+          <tr>
+            <th class="px-4 py-3 text-left text-sm font-bold text-white">Band</th>
+            <th class="px-4 py-3 text-left text-sm font-bold text-white">Numerical equivalent</th>
+            <th class="px-4 py-3 text-left text-sm font-bold text-white">Class</th>
+          </tr>
+        </thead>
+        <tbody id="bandsTableBody" class="divide-y divide-gray-200"></tbody>
+      </table>
+    </div>
+    <p class="text-xs text-gray-400 mt-4 mb-8 text-center">Grade Tools v2.0.0 &middot; <a href="mailto:nkasenides2@uclan.ac.uk" class="hover:underline">Nicos Kasenides</a></p>
+  </div>
+
+<script src="bands.js?v=4"></script>
+<script>
+function renderBandsTable(level) {
+  const isMsc = level === 'msc';
+  const list = isMsc ? mscBands : bands;
+  const subtitle = document.getElementById('levelSubtitle');
+  subtitle.innerText = isMsc
+    ? 'Level 7 assessments (e.g. Postgraduate taught programmes) (Minimum Pass/Capped Mark: 50**)'
+    : 'Level 3, 4, 5, 6 assessments — Undergraduate programmes (Minimum Pass/Capped Mark: 40**)';
+
+  const tbody = document.getElementById('bandsTableBody');
+  tbody.innerHTML = list.map(b => {
+    const numDisplay = b.displayValue !== undefined ? b.displayValue : b.value;
+    return `<tr class="${b.colour} text-white">
+      <td class="px-4 py-2 font-medium">${b.name}</td>
+      <td class="px-4 py-2 font-mono">${numDisplay}</td>
+      <td class="px-4 py-2">${b.class}</td>
+    </tr>`;
+  }).join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const select = document.getElementById('levelSelect');
+  renderBandsTable(select.value);
+  select.addEventListener('change', () => renderBandsTable(select.value));
+});
+</script>
+
+<!-- Register service worker for PWA features -->
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      console.log('Service worker registered.', reg);
+    }).catch(err=>{
+      console.log('Service worker registration failed:', err);
+    });
+  });
+}
+</script>
+</body>
+</html>

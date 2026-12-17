@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Nicos Kasenides">
 <title>Grade Analysis</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <!-- PWA manifest and theme color -->
@@ -20,6 +21,22 @@
       <label for="analysisInput" class="block text-sm font-medium text-gray-700 mb-1">Paste marks (crude marks 0–100)</label>
       <textarea id="analysisInput" class="w-full border border-gray-300 rounded px-3 py-2 h-32 font-mono"></textarea>
       <p class="text-sm text-gray-500 mt-1">Accepts newline, comma, tab or space separated values. Marks will be converted to banded marks and analysed.</p>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center space-x-2">
+          <label for="levelSelect" class="text-sm font-medium text-gray-700">Banding system:</label>
+          <select id="levelSelect" class="border border-gray-300 rounded px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
+            <option value="bsc" selected>BSc (Level 3, 4, 5, 6)</option>
+            <option value="msc">MSc (Level 7)</option>
+          </select>
+        </div>
+        <div class="flex items-center space-x-2">
+          <label for="bandMode" class="text-sm font-medium text-gray-700">Banding mode:</label>
+          <select id="bandMode" class="border border-gray-300 rounded px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
+            <option value="closest" selected>Closest grade band</option>
+            <option value="upwards">Always band upwards</option>
+          </select>
+        </div>
+      </div>
       <div class="text-center mt-4">
         <button id="vizBtn" class="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">Visualize</button>
       </div>
@@ -27,11 +44,17 @@
 
     <div id="visualizerPanel" class="hidden bg-white shadow rounded-lg p-6">
         <div class="mb-6" id="histContainer">
-          <div class="flex items-center justify-between mb-2">
-            <h5 class="text-md font-medium">Histogram</h5>
-            <div class="space-x-2">
-              <button class="text-sm px-2 py-1 bg-gray-100 rounded" onclick="toggleFullscreen('histContainer', _histChart)">Fullscreen</button>
-              <button id="savePngBtn" class="text-sm px-2 py-1 bg-gray-100 rounded" onclick="saveChartPNG()">Save PNG</button>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h5 class="text-md font-medium">Grade chart</h5>
+            <div class="flex items-center space-x-2">
+              <label for="chartGroupBy" class="text-sm text-gray-600">Group by:</label>
+              <select id="chartGroupBy" class="text-sm border border-gray-300 rounded px-2 py-1 bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
+                <option value="band" selected>Per grade band</option>
+                <option id="optBreakdown" value="breakdown" hidden>Grade breakdown</option>
+                <option id="optDegree" value="degree">Degree class equivalent</option>
+              </select>
+              <button class="text-sm px-2 py-1 bg-gray-100 rounded hover:bg-gray-200" onclick="toggleFullscreen('histContainer', _histChart)">Fullscreen</button>
+              <button id="savePngBtn" class="text-sm px-2 py-1 bg-gray-100 rounded hover:bg-gray-200" onclick="saveChartPNG()">Save PNG</button>
             </div>
           </div>
           <div class="w-full h-96">
@@ -49,84 +72,35 @@
           <div id="statQ3">Q3: —</div>
           <div id="statMin">Min (banded): —</div>
           <div id="statMax">Max (banded): —</div>
-          <div class="pt-2 font-medium">Grade breakdown</div>
-          <div id="statFirst">Firsts (>=70): —</div>
-          <div id="stat2up">Upper seconds (>=60 &lt;70): —</div>
-          <div id="stat2low">Lower seconds (>=50 &lt;60): —</div>
-          <div id="statThird">Thirds (>=40 &lt;50): —</div>
-          <div id="statFailNonZero">Fails (&lt;40 and &gt;0): —</div>
-          <div id="statNoCredit">No academic merit (0): —</div>
+          <div id="gradeBreakdownSection" class="hidden space-y-1">
+            <div class="pt-2 font-medium">Grade breakdown</div>
+            <div id="statDistinction">Distinctions (&gt;=70): —</div>
+            <div id="statMerit">Merits (&gt;=60 &lt;70): —</div>
+            <div id="statPass">Passes (&gt;=50 &lt;60): —</div>
+            <div id="statFailNonZero">Fails (&lt;50 and &gt;0): —</div>
+            <div id="statNoCredit">Non-submission / Penalty / No academic merit (0): —</div>
+          </div>
+          <div id="degreeClassSection" class="space-y-1">
+            <div class="pt-2 font-medium">Degree class equivalent</div>
+            <div id="statFirst">First class (&gt;=70): —</div>
+            <div id="stat2up">Upper second (&gt;=60 &lt;70): —</div>
+            <div id="stat2low">Lower second (&gt;=50 &lt;60): —</div>
+            <div id="statThird">Third class (&gt;=40 &lt;50): —</div>
+            <div id="statClassFail">Fails (&lt;40): —</div>
+          </div>
         </div>
       </div>
     </div>
 
     <div class="text-sm text-gray-500 mt-4">Need to band a single value or convert lists? Use the <a href="calculator.html" class="text-blue-600 hover:underline">Banded Mark Calculator</a>.</div>
+    <p class="text-xs text-gray-400 mt-4 mb-8 text-center">Grade Tools v2.0.0 &middot; <a href="mailto:nkasenides2@uclan.ac.uk" class="hover:underline">Nicos Kasenides</a></p>
   </div>
 
-  <div id="toastContainer"></div>
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50"></div>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="bands.js?v=4"></script>
 
 <script>
-const bands = [
-
-{ name:"Exceptional 1st", value:100, class:"1st", colour:"bg-purple-700"},
-
-{ name:"Very High 1st", value:94, class:"1st", colour:"bg-purple-700"},
-
-{ name:"High 1st", value:87, class:"1st", colour:"bg-purple-700"},
-
-{ name:"Mid 1st", value:80, class:"1st", colour:"bg-blue-600"},
-
-{ name:"Low 1st", value:74, class:"1st", colour:"bg-blue-600"},
-
-
-
-{ name:"High 2.1", value:68, class:"2.1", colour:"bg-green-800"},
-
-{ name:"Mid 2.1", value:65, class:"2.1", colour:"bg-green-800"},
-
-{ name:"Low 2.1", value:62, class:"2.1", colour:"bg-green-800"},
-
-
-
-{ name:"High 2.2", value:58, class:"2.2", colour:"bg-yellow-600"},
-
-{ name:"Mid 2.2", value:55, class:"2.2", colour:"bg-yellow-600"},
-
-{ name:"Low 2.2", value:52, class:"2.2", colour:"bg-yellow-600"},
-
-
-
-{ name:"High 3rd", value:48, class:"3rd", colour:"bg-amber-700"},
-
-{ name:"Mid 3rd", value:45, class:"3rd", colour:"bg-amber-700"},
-
-{ name:"Low 3rd", value:42, class:"3rd", colour:"bg-amber-700"},
-
-
-
-{ name:"Marginal Fail", value:35, class:"Fail", colour:"bg-red-600"},
-
-{ name:"Mid Fail", value:30, class:"Fail", colour:"bg-red-600"},
-
-{ name:"Low Fail", value:25, class:"Fail", colour:"bg-red-600"},
-
-{ name:"Fail", value:10, class:"Fail", colour:"bg-red-600"},
-
-
-
-{ name:"No Academic Merit", value:0, class:"No credit", colour:"bg-red-900"}
-
-];
-
-function findClosestBand(raw){
-  return bands.reduce((best,current)=>{
-    let d1=Math.abs(raw-best.value);
-    let d2=Math.abs(raw-current.value);
-    if(d2<d1 || (d2===d1 && current.value>best.value)) return current;
-    return best;
-  });
-}
 
 function showToast(message, ms=2500){
   const container = document.getElementById('toastContainer');
@@ -263,6 +237,29 @@ if(window.Chart && Chart.register){
   Chart.register(dataLabelPlugin);
 }
 
+function syncLevelSections(isMsc){
+  const breakdownSec = document.getElementById('gradeBreakdownSection');
+  const degreeSec = document.getElementById('degreeClassSection');
+  if(breakdownSec) breakdownSec.classList.toggle('hidden', !isMsc);
+  if(degreeSec) degreeSec.classList.toggle('hidden', isMsc);
+
+  const optBreakdown = document.getElementById('optBreakdown');
+  const optDegree = document.getElementById('optDegree');
+  const groupSelect = document.getElementById('chartGroupBy');
+  if(optBreakdown){
+    optBreakdown.hidden = !isMsc;
+    optBreakdown.disabled = !isMsc;
+  }
+  if(optDegree){
+    optDegree.hidden = isMsc;
+    optDegree.disabled = isMsc;
+  }
+  if(groupSelect){
+    if(isMsc && groupSelect.value === 'degree') groupSelect.value = 'breakdown';
+    if(!isMsc && groupSelect.value === 'breakdown') groupSelect.value = 'degree';
+  }
+}
+
 function visualizeFromInput(){
   const text = document.getElementById('analysisInput').value.trim();
   if(!text){ showToast('Paste marks into the input first'); return; }
@@ -270,7 +267,13 @@ function visualizeFromInput(){
   if(values.length===0){ showToast('No numeric marks found'); return; }
 
   // Map to banded marks
-  const banded = values.map(v=>findClosestBand(v).value);
+  const bandUpwards = isBandUpwardsEnabled();
+  const activeBands = getSelectedBandList();
+  const levelEl = document.getElementById('levelSelect');
+  const isMsc = levelEl ? levelEl.value === 'msc' : false;
+  syncLevelSections(isMsc);
+  const passMin = isMsc ? 50 : 40;
+  const banded = values.map(v=>findBand(v, bandUpwards, activeBands).value);
   const stats = computeStats(banded);
   if(!stats) return;
 
@@ -287,61 +290,155 @@ function visualizeFromInput(){
   document.getElementById('statMin').innerText = 'Min (banded): ' + minB.toFixed(2);
   document.getElementById('statMax').innerText = 'Max (banded): ' + maxB.toFixed(2);
 
-  // Grade breakdown (split fail and no-credit)
-  let cntFirst=0, cnt2up=0, cnt2low=0, cnt3=0, cntFailNonZero=0, cntNoCredit=0;
+  // Grade breakdown (Distinction, Merit, Pass, Fail, No credit) & degree class equivalents
+  let cntDistinction=0, cntMerit=0, cntPass=0, cntFailNonZero=0, cntNoCredit=0;
+  let cntFirst=0, cnt2up=0, cnt2low=0, cntThird=0, cntClassFail=0;
   banded.forEach(b=>{
     if(b===0) cntNoCredit++;
-    else if(b>=70) cntFirst++;
+    else if(b>=70) cntDistinction++;
+    else if(b>=60) cntMerit++;
+    else if(b>=passMin) cntPass++;
+    else cntFailNonZero++;
+
+    if(b>=70) cntFirst++;
     else if(b>=60) cnt2up++;
     else if(b>=50) cnt2low++;
-    else if(b>=40) cnt3++;
-    else cntFailNonZero++;
+    else if(b>=40) cntThird++;
+    else cntClassFail++;
   });
-  document.getElementById('statFirst').innerText = 'Firsts (>=70): ' + cntFirst;
-  document.getElementById('stat2up').innerText = 'Upper seconds (>=60 <70): ' + cnt2up;
-  document.getElementById('stat2low').innerText = 'Lower seconds (>=50 <60): ' + cnt2low;
-  document.getElementById('statThird').innerText = 'Thirds (>=40 <50): ' + cnt3;
-  document.getElementById('statFailNonZero').innerText = 'Fails (<40 and >0): ' + cntFailNonZero;
-  document.getElementById('statNoCredit').innerText = 'No academic merit (0): ' + cntNoCredit;
+  const passLabel = `Passes (>=${passMin} <60)`;
+  const failNonZeroLabel = `Fails (<${passMin} and >0)`;
+  document.getElementById('statDistinction').innerText = 'Distinctions (>=70): ' + cntDistinction;
+  document.getElementById('statMerit').innerText = 'Merits (>=60 <70): ' + cntMerit;
+  document.getElementById('statPass').innerText = passLabel + ': ' + cntPass;
+  document.getElementById('statFailNonZero').innerText = failNonZeroLabel + ': ' + cntFailNonZero;
+  document.getElementById('statNoCredit').innerText = 'Non-submission / Penalty / No academic merit (0): ' + cntNoCredit;
+  document.getElementById('statFirst').innerText = 'First class (>=70): ' + cntFirst;
+  document.getElementById('stat2up').innerText = 'Upper second (>=60 <70): ' + cnt2up;
+  document.getElementById('stat2low').innerText = 'Lower second (>=50 <60): ' + cnt2low;
+  document.getElementById('statThird').innerText = 'Third class (>=40 <50): ' + cntThird;
+  document.getElementById('statClassFail').innerText = 'Fails (<40): ' + cntClassFail;
 
-  // Histogram counts per band (preserve bands list then sort by band value)
-  const bandValues = bands.map(b=>b.value);
-  const counts = new Array(bandValues.length).fill(0);
-  banded.forEach(v=>{ const idx = bandValues.indexOf(v); if(idx>=0) counts[idx]++; });
-  const entries = bands.map((b,i)=>({ name: b.name, value: b.value, count: counts[i], colour: b.colour }));
-  // sort ascending by band value (lowest -> highest left->right)
-  entries.sort((a,b)=>a.value - b.value);
-  const bandNames = entries.map(e=>e.name);
-  const dataCounts = entries.map(e=>e.count);
-  const barColors = entries.map(e=>getColorForClass(e.colour));
+  const groupByEl = document.getElementById('chartGroupBy');
+  const groupBy = groupByEl ? groupByEl.value : 'band';
+
+  let chartLabels = [];
+  let dataCounts = [];
+  let barColors = [];
+  let chartTitle = 'Grade chart — per grade band';
+  let xAxisTitle = 'Grade bands';
+
+  if(groupBy === 'breakdown'){
+    chartLabels = [
+      'Non-submission / Penalty / No academic merit (0)',
+      failNonZeroLabel,
+      passLabel,
+      'Merits (>=60 <70)',
+      'Distinctions (>=70)'
+    ];
+    dataCounts = [cntNoCredit, cntFailNonZero, cntPass, cntMerit, cntDistinction];
+    barColors = [
+      getColorForClass('bg-red-900'),
+      getColorForClass('bg-red-600'),
+      getColorForClass('bg-amber-700'),
+      getColorForClass('bg-green-800'),
+      getColorForClass('bg-purple-700')
+    ];
+    chartTitle = 'Grade chart — grade breakdown';
+    xAxisTitle = 'Grade breakdown';
+  } else if(groupBy === 'degree'){
+    chartLabels = [
+      'Fails (<40)',
+      'Third class (>=40 <50)',
+      'Lower second (>=50 <60)',
+      'Upper second (>=60 <70)',
+      'First class (>=70)'
+    ];
+    dataCounts = [cntClassFail, cntThird, cnt2low, cnt2up, cntFirst];
+    barColors = [
+      getColorForClass('bg-red-600'),
+      getColorForClass('bg-amber-700'),
+      getColorForClass('bg-yellow-600'),
+      getColorForClass('bg-green-800'),
+      getColorForClass('bg-purple-700')
+    ];
+    chartTitle = 'Grade chart — degree class equivalent';
+    xAxisTitle = 'Degree class equivalent';
+  } else {
+    // Bar chart counts per band (preserve bands list then sort ascending by band value)
+    const bandValues = activeBands.map(b=>b.value);
+    const counts = new Array(bandValues.length).fill(0);
+    banded.forEach(v=>{ const idx = bandValues.indexOf(v); if(idx>=0) counts[idx]++; });
+    const entries = activeBands.map((b,i)=>({ name: b.name, value: b.value, count: counts[i], colour: b.colour }));
+    entries.sort((a,b)=>a.value - b.value);
+    chartLabels = entries.map(e=>`${e.value} (${e.name})`);
+    dataCounts = entries.map(e=>e.count);
+    barColors = entries.map(e=>getColorForClass(e.colour));
+  }
 
   document.getElementById('visualizerPanel').classList.remove('hidden');
 
-  // Create / update histogram (with data labels)
+  // Create / update grade bar chart (with data labels)
   const histCtx = document.getElementById('histogramChart').getContext('2d');
   if(_histChart) _histChart.destroy();
   _histChart = new Chart(histCtx, {
     type: 'bar',
-    data: { labels: bandNames, datasets: [{ label: 'Count', data: dataCounts, backgroundColor: barColors }] },
+    data: { labels: chartLabels, datasets: [{ label: 'Count', data: dataCounts, backgroundColor: barColors }] },
     options: {
       responsive: true,
       maintainAspectRatio: true,
       aspectRatio: 2,
       plugins: {
         legend: { display: false },
-        title: { display: true, text: 'Histogram — banded mark counts' },
+        title: { display: true, text: chartTitle },
         dataLabelPlugin: { color: '#111827', fontSize: 12 }
       },
       scales: {
-        x: { title: { display: true, text: 'Grade bands' }, ticks: { maxRotation: 90, autoSkip: true } },
+        x: { title: { display: true, text: xAxisTitle }, ticks: { maxRotation: groupBy === 'band' ? 90 : 30, autoSkip: groupBy === 'band' } },
         y: { title: { display: true, text: 'Count' }, beginAtZero: true }
       }
     }
   });
 }
 
-// bind visualize button using DOMContentLoaded to ensure element exists and function is defined
+function showSelectionToast(){
+  const levelEl = document.getElementById('levelSelect');
+  const modeEl = document.getElementById('bandMode');
+  const levelText = levelEl ? levelEl.options[levelEl.selectedIndex].text : '';
+  const modeText = modeEl ? modeEl.options[modeEl.selectedIndex].text : '';
+  showToast(`${levelText} · ${modeText}`);
+}
+
+// bind visualize button and chart grouping using DOMContentLoaded
 document.addEventListener('DOMContentLoaded', ()=>{
+  initBandModeSelect(()=>{
+    const panel = document.getElementById('visualizerPanel');
+    if(panel && !panel.classList.contains('hidden') && document.getElementById('analysisInput').value.trim() !== ''){
+      visualizeFromInput();
+    }
+    showSelectionToast();
+  });
+  const levelSelect = document.getElementById('levelSelect');
+  if(levelSelect){
+    syncLevelSections(levelSelect.value === 'msc');
+    levelSelect.addEventListener('change', ()=>{
+      syncLevelSections(levelSelect.value === 'msc');
+      const panel = document.getElementById('visualizerPanel');
+      if(panel && !panel.classList.contains('hidden') && document.getElementById('analysisInput').value.trim() !== ''){
+        visualizeFromInput();
+      }
+      showSelectionToast();
+    });
+  }
+  const groupSelect = document.getElementById('chartGroupBy');
+  if(groupSelect){
+    groupSelect.addEventListener('change', ()=>{
+      const panel = document.getElementById('visualizerPanel');
+      if(panel && !panel.classList.contains('hidden') && document.getElementById('analysisInput').value.trim() !== ''){
+        visualizeFromInput();
+      }
+    });
+  }
   const vb = document.getElementById('vizBtn');
   if(vb) vb.addEventListener('click', visualizeFromInput);
 });
@@ -354,7 +451,7 @@ function saveChartPNG(){
     const dataUrl = _histChart.toBase64Image();
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = 'histogram.png';
+    a.download = 'grade-chart.png';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -364,7 +461,7 @@ function saveChartPNG(){
       // fallback: grab canvas directly
       const canvas = document.getElementById('histogramChart');
       const url = canvas.toDataURL('image/png');
-      const a2 = document.createElement('a'); a2.href = url; a2.download = 'histogram.png'; document.body.appendChild(a2); a2.click(); document.body.removeChild(a2);
+      const a2 = document.createElement('a'); a2.href = url; a2.download = 'grade-chart.png'; document.body.appendChild(a2); a2.click(); document.body.removeChild(a2);
       showToast('PNG saved');
     }catch(err){ showToast('Failed to save PNG'); }
   }

@@ -1,6 +1,8 @@
 {
   "name": "Grade Tools",
   "short_name": "GradeTools",
+  "version": "2.0.0",
+  "author": "Nicos Kasenides",
   "start_url": "index.html",
   "display": "standalone",
   "background_color": "#f8fafc",
